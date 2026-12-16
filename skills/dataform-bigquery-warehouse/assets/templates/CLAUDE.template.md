@@ -62,16 +62,23 @@ Raw sources → declarations → L1 → L2 (business units) → L3P (machine to 
 
 ## Glossary
 
-`docs/glossary.md` is the glossary of this repository: sources, business terms (source language → English), codes, measures, every L2 and L3 object, and the names that mislead.
+`docs/glossary.json` is the glossary of this repository: sources, business terms (source language → English), codes, measures, every L2 and L3 object, and the names that mislead. It is JSON, validated by `docs/schemas/glossary.schema.json`; every record has a stable `id`. Edit the JSON; render Markdown with the skill's `scripts/docs_tool.py render` when someone needs a page.
 
 - Read it before naming a column, decoding a code or adding a model.
 - Update it in the same change as the code, and check it before every commit. If nothing in a commit belongs in it, add the trailer `Glossary: unchanged` to the commit message.
 
 ## Data dictionary and Manifest
 
-- `docs/data-dictionary.md` documents every L3P/L3R output model and column, including grain, purpose, types, descriptions, synonyms and verified values or constraints.
+- `docs/data-dictionary.json` documents every L3P/L3R output model and column, including grain, purpose, reader, BigQuery types, descriptions, synonyms, glossary terms and code lists, and verified values or constraints (schema: `docs/schemas/data-dictionary.schema.json`).
 - `docs/manifest.md` inventories every Dataform model and its direct upstream `ref()` dependencies.
 - Review both against the staged diff before every commit; update and stage them in the same change whenever their contents are affected.
+
+## Specs (optional)
+
+`specs/*.allium` holds the Allium specs: one module per `l2_<business_unit>` schema, `masterdata.allium` for the conformed entities, and `specs/targets/` for the L3P target contracts. The SQL implements them; assertions and Dataform unit tests check them.
+
+- Change the spec before the SQL when a business rule changes, then regenerate the assertions and tests.
+- Unresolved `open question` entries: <list, or "none">.
 
 ## Commands
 
@@ -81,6 +88,7 @@ dataform run --dry-run --actions <model>
 dataform run --actions <model> --include-deps
 dataform run --tags l3p_webapp --include-deps
 sqlfluff lint <changed files>
+allium check specs/            # if the Allium CLI is installed
 ```
 
 Never run `dataform format`; it rewrites every file. Match the surrounding style by hand: lowercase keywords, leading commas, 2-space indent, aligned aliases.

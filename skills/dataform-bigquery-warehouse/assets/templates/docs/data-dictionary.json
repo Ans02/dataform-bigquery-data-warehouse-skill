@@ -1,0 +1,92 @@
+{
+  "$schema": "./schemas/data-dictionary.schema.json",
+  "kind": "data_dictionary",
+  "format_version": 1,
+  "organization": "<Organization>",
+  "models": [
+    {
+      "id": "l3p_webapp.customers",
+      "layer": "l3p",
+      "schema": "l3p_webapp",
+      "name": "customers",
+      "materialization": "table",
+      "purpose": "Customer list that the web app's sync job reads. Current state only, replaced on each run.",
+      "grain": "One row per ERP customer",
+      "reader": { "kind": "program", "name": "Web app backend (sync job)" },
+      "primary_key": ["id"],
+      "scope": "The 'na' sentinel row is excluded",
+      "columns": [
+        { "name": "id", "type": "INT64", "description": "ERP customer number", "nullable": false, "terms": ["customer"], "fixed_name": true, "source": "l2_masterdata.dim_customer.customer_num", "constraints": ["unique"] },
+        { "name": "name", "type": "STRING", "description": "Customer name", "nullable": false, "terms": ["customer"], "fixed_name": true, "source": "l2_masterdata.dim_customer.customer_ds", "constraints": ["name != ''"] },
+        { "name": "country", "type": "STRING", "description": "Customer country code from the ERP; 'na' when the ERP has none", "fixed_name": true, "source": "l2_masterdata.dim_customer.country_cd" },
+        { "name": "entry_date", "type": "DATE", "description": "Date the customer was created in the ERP", "fixed_name": true, "source": "l2_masterdata.dim_customer.entry_dt" },
+        { "name": "exit_date", "type": "DATE", "description": "Date the customer left; null while the customer is active", "fixed_name": true, "source": "l2_masterdata.dim_customer.exit_dt", "constraints": ["exit_date is null or exit_date >= entry_date"] },
+        { "name": "is_active", "type": "BOOL", "description": "True when the ERP status is 'active'", "fixed_name": true, "source": "l2_masterdata.dim_customer.active_fl", "synonyms": ["active"] },
+        { "name": "customer_hash", "type": "STRING", "description": "The customer's warehouse surrogate key, to join back to the warehouse", "source": "l2_masterdata.dim_customer.customer_sk" },
+        { "name": "updated_at", "type": "TIMESTAMP", "description": "Last update of the customer record in the ERP", "fixed_name": true, "source": "l2_masterdata.dim_customer.update_dt" }
+      ]
+    },
+    {
+      "id": "l3r_sales.dim_customer",
+      "layer": "l3r",
+      "schema": "l3r_sales",
+      "name": "dim_customer",
+      "materialization": "view",
+      "purpose": "Customer dimension for the sales dashboard, in the report's dataset",
+      "grain": "One row per ERP customer, plus one 'na' sentinel row",
+      "reader": { "kind": "people", "name": "Sales dashboard" },
+      "primary_key": ["customer_sk"],
+      "scope": "The 'na' row is kept, so unassigned invoices show as 'Not Assigned'",
+      "columns": [
+        { "name": "customer_sk", "type": "STRING", "description": "Customer surrogate key; joins fct_invoice.customer_sk", "nullable": false, "terms": ["customer"] },
+        { "name": "customer_id", "type": "<source type>", "description": "ERP customer id; null on the 'na' row", "terms": ["customer"] },
+        { "name": "customer_num", "type": "STRING", "description": "ERP customer number; 'na' on the sentinel row", "terms": ["customer"] },
+        { "name": "customer_ds", "type": "STRING", "description": "Customer name; 'Not Assigned' on the sentinel row", "terms": ["customer"] },
+        { "name": "customer_long_ds", "type": "STRING", "description": "Customer number and name, for display: number, ' - ', name", "terms": ["customer"] },
+        { "name": "country_cd", "type": "STRING", "description": "Customer country code from the ERP; 'na' when the ERP has none" },
+        { "name": "entry_dt", "type": "DATE", "description": "Date the customer was created in the ERP; 0001-01-01 on the sentinel row" },
+        { "name": "exit_dt", "type": "DATE", "description": "Date the customer left; null while active" },
+        { "name": "active_fl", "type": "BOOL", "description": "True when the ERP status is 'active'", "nullable": false },
+        { "name": "update_dt", "type": "TIMESTAMP", "description": "Last update of the customer record in the ERP" }
+      ]
+    },
+    {
+      "id": "l3r_sales.fct_invoice",
+      "layer": "l3r",
+      "schema": "l3r_sales",
+      "name": "fct_invoice",
+      "materialization": "view",
+      "purpose": "Invoices and credit notes for the sales dashboard",
+      "grain": "One row per ERP invoice document",
+      "reader": { "kind": "people", "name": "Sales dashboard" },
+      "primary_key": ["invoice_sk"],
+      "scope": "Documents of the last 10 full years plus the current year",
+      "columns": [
+        { "name": "invoice_sk", "type": "STRING", "description": "Invoice surrogate key", "nullable": false },
+        { "name": "invoice_id", "type": "<source type>", "description": "ERP invoice id" },
+        { "name": "document_num", "type": "<source type>", "description": "Invoice or credit-note number as printed on the document" },
+        { "name": "document_dt", "type": "DATE", "description": "Document date", "nullable": false },
+        { "name": "customer_sk", "type": "STRING", "description": "Customer surrogate key; the 'na' key when the ERP customer is unknown", "nullable": false, "terms": ["customer"] },
+        { "name": "credit_note_fl", "type": "BOOL", "description": "True for credit notes", "nullable": false, "code_list": "invoice_document_type" },
+        { "name": "net_amt", "type": "<source type>", "description": "Invoice total excluding VAT; negative for credit notes" },
+        { "name": "vat_amt", "type": "<source type>", "description": "VAT on the invoice; negative for credit notes" },
+        { "name": "gross_amt", "type": "<source type>", "description": "Invoice total including VAT; negative for credit notes", "constraints": ["not credit_note_fl or gross_amt <= 0"] },
+        { "name": "open_amt", "type": "<source type>", "description": "Amount not yet paid" }
+      ]
+    },
+    {
+      "id": "l3r_sales.fct_last_refresh",
+      "layer": "l3r",
+      "schema": "l3r_sales",
+      "name": "fct_last_refresh",
+      "materialization": "incremental",
+      "purpose": "Refresh heartbeat: dashboards show max(refresh_dt) as 'data as of'",
+      "grain": "One row per successful run of l3r_sales",
+      "reader": { "kind": "people", "name": "Sales dashboard" },
+      "columns": [
+        { "name": "refresh_dt", "type": "DATE", "description": "Date of the run", "nullable": false },
+        { "name": "refresh_time_dt", "type": "TIMESTAMP", "description": "Time of the run", "nullable": false }
+      ]
+    }
+  ]
+}

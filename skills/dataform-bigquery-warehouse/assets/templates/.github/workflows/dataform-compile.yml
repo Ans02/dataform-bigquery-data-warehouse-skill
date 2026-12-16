@@ -41,3 +41,12 @@ jobs:
           else
             echo "No SQLX changes to lint"
           fi
+
+      # The glossary and the data dictionary are JSON: validate them against the schemas the
+      # repository pins in docs/schemas/, so a broken or misspelled entry fails the pull request.
+      - name: Validate glossary and data dictionary
+        if: github.event_name == 'pull_request'
+        run: |
+          pip install --quiet "check-jsonschema==0.40.0"
+          check-jsonschema --schemafile docs/schemas/glossary.schema.json docs/glossary.json
+          check-jsonschema --schemafile docs/schemas/data-dictionary.schema.json docs/data-dictionary.json

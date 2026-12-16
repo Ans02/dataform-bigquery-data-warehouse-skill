@@ -1,5 +1,5 @@
 {
-  "description": "Glossary gate: blocks Claude's git commit in a Dataform repository when definitions/ or includes/ change without docs/glossary.md, unless the message carries 'Glossary: unchanged'.",
+  "description": "Glossary gate: blocks Claude's git commit in a Dataform repository when definitions/ or includes/ change without docs/glossary.json, unless the message carries 'Glossary: unchanged'.",
   "hooks": {
     "PreToolUse": [
       {

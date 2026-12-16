@@ -77,16 +77,25 @@ Report each finding with its severity, `file:line`, a concrete failure (this inp
 
 ## Glossary
 
-- [ ] `docs/glossary.md` is updated in the same change, in the sections that references/glossary.md names for each kind of change. If the commit says `Glossary: unchanged` instead, that's true: the change is a pure refactor, formatting or comments.
-- [ ] Removed models, columns and codes are removed from the glossary too, and fixed pitfalls are removed from §10.
-- [ ] New column names reuse the English terms from the glossary (§4) instead of introducing synonyms.
+- [ ] `docs/glossary.json` is updated in the same change, in the keys that references/glossary.md names for each kind of change. If the commit says `Glossary: unchanged` instead, that's true: the change is a pure refactor, formatting or comments.
+- [ ] Removed models, columns and codes are removed from the glossary too, with every reference to their ids, and fixed pitfalls are removed from `pitfalls`.
+- [ ] New column names reuse the English terms from the glossary (`terms`) instead of introducing synonyms.
+- [ ] `scripts/docs_tool.py check` passes: both JSON files match their schemas, ids are unique, references resolve, and every L2/L3 model is listed.
+- [ ] No rendered Markdown copy of the glossary or the data dictionary is committed.
 
 ## Data dictionary and Manifest
 
-- [ ] Before committing, the staged diff was checked against `docs/data-dictionary.md` and `docs/manifest.md`.
-- [ ] The data dictionary reflects affected L3P/L3R models, columns, grains, descriptions, synonyms and verified values or constraints.
+- [ ] Before committing, the staged diff was checked against `docs/data-dictionary.json` and `docs/manifest.md`.
+- [ ] The data dictionary reflects affected L3P/L3R models, columns, BigQuery types, grains, descriptions, synonyms, glossary terms and code lists, and verified values or constraints.
 - [ ] The Manifest reflects affected model inventory, materialization, grain, purpose and direct `ref()` dependencies.
 - [ ] Both documents are staged when their contents change; neither is changed just to create a commit diff when its contents are unaffected.
+
+## Specs (when the repository has `specs/`)
+
+- [ ] A changed business rule changed the Allium spec first, and the assertions and unit tests were regenerated from it.
+- [ ] Every invariant has an assertion, and every L3P model with a surface returns exactly its `exposes` fields and enforces its `@guarantee`s.
+- [ ] No generated assertion was weakened or disabled to make it pass, and no `open question` was answered silently in SQL.
+- [ ] `allium check` passes, if the CLI is installed, and `weed` reports no drift for the touched modules (references/allium-specs.md).
 
 ## Style
 

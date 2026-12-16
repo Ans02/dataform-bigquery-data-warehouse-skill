@@ -1,0 +1,329 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ans02/dataform-bigquery-data-warehouse-skill/schemas/glossary.schema.json",
+  "title": "Data warehouse glossary",
+  "description": "The repository glossary of a layered Dataform/BigQuery warehouse: layers, schemas, sources, naming conventions, business terms, codes, calendar rules, measures, every L2 and L3 object, and the names that mislead. It describes what the SQL does now. Every record carries a stable id, so tools and MCP servers can address one record at a time.",
+  "type": "object",
+  "required": [
+    "kind", "format_version", "organization", "target", "last_full_review", "layers", "schemas",
+    "sources", "naming", "terms", "code_lists", "hardcoded_ids", "calendar", "measures", "objects",
+    "pitfalls"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "kind": { "const": "glossary" },
+    "format_version": { "const": 1 },
+    "organization": { "type": "string", "minLength": 1 },
+    "target": {
+      "description": "The BigQuery project and location the warehouse builds into.",
+      "type": "object",
+      "required": ["project", "location"],
+      "additionalProperties": false,
+      "properties": {
+        "project": { "type": "string" },
+        "location": { "type": "string" }
+      }
+    },
+    "last_full_review": {
+      "description": "When the whole glossary was last compared with definitions/, and against which branch.",
+      "type": "object",
+      "required": ["date", "branch"],
+      "additionalProperties": false,
+      "properties": {
+        "date": { "type": "string", "description": "YYYY-MM-DD" },
+        "branch": { "type": "string" }
+      }
+    },
+    "layers": {
+      "description": "The layer table.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "schema_pattern", "purpose"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/layer" },
+          "schema_pattern": { "type": "string", "description": "e.g. l2_{business_unit}" },
+          "purpose": { "type": "string" }
+        }
+      }
+    },
+    "schemas": {
+      "description": "Every L2 schema with its business unit, and every L3 schema with its target system or audience.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "layer", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/identifier", "description": "The BigQuery dataset name, e.g. l2_sales." },
+          "layer": { "enum": ["l2", "l3p", "l3r"] },
+          "business_unit": { "type": "string", "description": "L2: the business unit that owns the schema, or 'shared'." },
+          "reader": { "enum": ["program", "people"], "description": "L3: who reads the schema. l3p is read by a program, l3r by people." },
+          "description": { "type": "string", "description": "L2: the processes it holds. L3: the target system or audience." }
+        }
+      }
+    },
+    "sources": {
+      "description": "Every source system.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "l1_schema", "system", "main_data", "load_cadence"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/identifier", "description": "The source's short name, as in declaration_{id} and l1_{id}." },
+          "name": { "type": "string" },
+          "l1_schema": { "$ref": "#/$defs/identifier" },
+          "system": { "type": "string", "description": "What the system is (product, vendor, purpose)." },
+          "main_data": { "type": "array", "items": { "type": "string" } },
+          "load_cadence": { "type": "string" }
+        }
+      }
+    },
+    "naming": {
+      "description": "Prefixes, suffixes, the key formula, sentinel values and local deviations from the conventions.",
+      "type": "object",
+      "required": ["table_prefixes", "column_suffixes", "column_prefixes", "rules", "surrogate_keys", "sentinels", "deviations"],
+      "additionalProperties": false,
+      "properties": {
+        "table_prefixes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["prefix", "meaning"],
+            "additionalProperties": false,
+            "properties": { "prefix": { "type": "string" }, "meaning": { "type": "string" } }
+          }
+        },
+        "column_suffixes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["suffix", "meaning"],
+            "additionalProperties": false,
+            "properties": {
+              "suffix": { "type": "string" },
+              "meaning": { "type": "string" },
+              "examples": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "column_prefixes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["prefix", "meaning"],
+            "additionalProperties": false,
+            "properties": {
+              "prefix": { "type": "string" },
+              "meaning": { "type": "string" },
+              "examples": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "rules": { "type": "array", "items": { "type": "string" }, "description": "Naming rules that don't fit a prefix or suffix row." },
+        "surrogate_keys": {
+          "type": "object",
+          "required": ["strategy", "defined_in", "rationale", "expression"],
+          "additionalProperties": false,
+          "properties": {
+            "strategy": { "type": "string", "description": "md5_hex, farm_fingerprint, sha256_hex or natural." },
+            "defined_in": { "type": "string" },
+            "rationale": { "type": "string" },
+            "expression": { "type": "string", "description": "The SQL that keys.surrogate() generates." }
+          }
+        },
+        "sentinels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "helper", "value", "meaning"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/identifier" },
+              "helper": { "type": "string" },
+              "value": { "type": "string" },
+              "label": { "type": "string" },
+              "meaning": { "type": "string" }
+            }
+          }
+        },
+        "deviations": { "type": "array", "items": { "type": "string" }, "description": "Where this repository departs from the skill's conventions, and why." }
+      }
+    },
+    "terms": {
+      "description": "The business glossary: one record per business term, source language to English.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "term", "language", "english", "business_unit"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/identifier", "description": "The English word used in column names, in snake_case." },
+          "term": { "type": "string", "description": "The term as the business or the source system says it." },
+          "language": { "type": "string", "description": "ISO 639-1 code, e.g. de, it, en." },
+          "english": { "type": "string" },
+          "business_unit": { "type": "string" },
+          "definition": { "type": "string" },
+          "synonyms": { "type": "array", "items": { "type": "string" }, "description": "Other words people use for it. Don't use them in column names." },
+          "used_in": { "type": "array", "items": { "$ref": "#/$defs/object_ref" } },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "code_lists": {
+      "description": "Every code list the SQL decodes or relies on.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "decoded_in", "values"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/identifier" },
+          "title": { "type": "string" },
+          "source_field": { "$ref": "#/$defs/object_ref", "description": "schema.model.column the raw code comes from." },
+          "column": { "$ref": "#/$defs/object_ref", "description": "schema.model.column the decoded value lands in." },
+          "decoded_in": { "type": "array", "items": { "$ref": "#/$defs/object_ref" } },
+          "fallback": { "type": "string", "description": "What the SQL does with a value that isn't listed. Omit only when no fallback exists." },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["code", "meaning"],
+              "additionalProperties": false,
+              "properties": {
+                "code": { "type": ["string", "number", "boolean"] },
+                "meaning": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "hardcoded_ids": {
+      "description": "Hardcoded ids worth knowing, normally from includes/constants.js.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "where", "values", "meaning"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/identifier", "description": "The constant's name." },
+          "where": { "type": "string" },
+          "values": { "type": "array", "items": { "type": ["string", "number"] } },
+          "meaning": { "type": "string" }
+        }
+      }
+    },
+    "calendar": {
+      "description": "Calendar flags, fiscal rules and data-release cut-offs.",
+      "type": "object",
+      "required": ["flags", "rules", "cutoffs"],
+      "additionalProperties": false,
+      "properties": {
+        "flags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "meaning"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/identifier", "description": "The flag column, e.g. cy_fl." },
+              "meaning": { "type": "string" },
+              "computed_as": { "type": "string" }
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "rule"],
+            "additionalProperties": false,
+            "properties": { "id": { "$ref": "#/$defs/identifier" }, "rule": { "type": "string" } }
+          }
+        },
+        "cutoffs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "source", "object", "rule"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/identifier" },
+              "source": { "$ref": "#/$defs/identifier" },
+              "object": { "$ref": "#/$defs/object_ref" },
+              "rule": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "measures": {
+      "description": "Every measure column, by business unit.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "column", "business_unit", "models", "meaning", "unit", "sign"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$", "description": "{business_unit}.{column}" },
+          "column": { "$ref": "#/$defs/identifier" },
+          "business_unit": { "type": "string" },
+          "models": { "type": "array", "items": { "$ref": "#/$defs/object_ref" } },
+          "meaning": { "type": "string" },
+          "source_field": { "$ref": "#/$defs/object_ref" },
+          "unit": { "type": "string" },
+          "sign": { "type": "string", "description": "Sign convention, e.g. 'negative for credit notes'." }
+        }
+      }
+    },
+    "objects": {
+      "description": "The L2 and L3 object catalogue: one record per model.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "layer", "schema", "name", "type", "grain", "description"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z0-9_]+$", "description": "{schema}.{name}" },
+          "layer": { "enum": ["l2", "l3p", "l3r"] },
+          "schema": { "$ref": "#/$defs/identifier" },
+          "name": { "type": "string" },
+          "type": { "enum": ["view", "table", "incremental", "operations"] },
+          "grain": { "type": "string", "description": "What one row represents, from the model's header comment." },
+          "description": { "type": "string" },
+          "fixed_fields": { "type": "array", "items": { "type": "string" }, "description": "L3P: field names the target imposes. Don't rename them." }
+        }
+      }
+    },
+    "pitfalls": {
+      "description": "Names that mislead: where the SQL does something other than its name suggests.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "where", "suggests", "actually", "as_of"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "#/$defs/identifier" },
+          "where": { "$ref": "#/$defs/object_ref" },
+          "suggests": { "type": "string" },
+          "actually": { "type": "string" },
+          "as_of": { "type": "string", "description": "YYYY-MM-DD" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "object_ref": {
+      "type": "string",
+      "description": "A dotted reference: schema.model or schema.model.column, or a file path.",
+      "minLength": 1
+    },
+    "layer": { "enum": ["declaration", "l1", "l2", "l3p", "l3r", "assertion"] }
+  }
+}

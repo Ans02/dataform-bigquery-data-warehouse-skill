@@ -10,7 +10,10 @@ definitions/
   l3p/<target>/<model>.sqlx            machine-to-machine targets
   l3r/<audience>/<model>.sqlx          human audiences
 includes/                 shared JS (constants, helpers), exposed as globals named after the file
-docs/glossary.md          the repository glossary, updated with every change (glossary.md)
+docs/glossary.json        the repository glossary, updated with every change (glossary.md)
+docs/data-dictionary.json every L3P/L3R output model and column
+docs/schemas/             JSON Schemas of the glossary and the data dictionary
+docs/manifest.md          every model and its direct upstream refs
 docs/<business_unit>/     calculation references, source-system manuals, mapping specs
 workflow_settings.yaml    default project, location, dataset, assertion dataset
 package.json              @dataform/core, pinned to an exact version

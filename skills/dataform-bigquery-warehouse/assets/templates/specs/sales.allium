@@ -1,0 +1,117 @@
+-- allium: 3
+-- Sales: what customers and invoices mean to the warehouse, and what the web app is promised.
+--
+-- Example spec for the template project. Replace every invariant with rules the business has
+-- confirmed. An unconfirmed rule goes under Open Questions, never into an invariant.
+-- Field names equal the L2 column names, without the _sk suffix for relationships, so spec and
+-- SQL can be compared line by line (references/allium-specs.md, "Naming").
+--
+-- Implemented by:
+--   Customer           definitions/l2/masterdata/dim_customer.sqlx
+--   Invoice            definitions/l2/sales/fct_invoice.sqlx
+--   WebappCustomers    definitions/l3p/webapp/customers.sqlx
+
+------------------------------------------------------------
+-- External Entities
+------------------------------------------------------------
+
+-- Owned by the ERP; the warehouse only reads it. In a real repository the conformed entities
+-- live in specs/masterdata.allium and are imported with `use "./masterdata.allium" as masterdata`.
+external entity Customer {
+    customer_num: String
+    customer_ds: String
+    country_cd: String?
+    entry_dt: Timestamp
+    exit_dt: Timestamp?
+    active_fl: Boolean
+    update_dt: Timestamp
+}
+
+-- The web app's sync job. A program reads the surface below, so it is an L3P contract.
+external entity WebApp {
+    name: String
+}
+
+------------------------------------------------------------
+-- Entities and Variants
+------------------------------------------------------------
+
+-- Grain: one ERP invoice document. Credit notes are included.
+entity Invoice {
+    invoice_id: String
+    document_num: String
+    document_dt: Timestamp
+    customer: Customer?                -- absent = not assigned: the 'na' sentinel in SQL
+    credit_note_fl: Boolean
+    net_amt: Decimal
+    vat_amt: Decimal
+    gross_amt: Decimal
+    open_amt: Decimal
+}
+
+------------------------------------------------------------
+-- Config
+------------------------------------------------------------
+
+config {
+    -- above this share of unassigned invoices, the customer feed or the key computation broke
+    max_unassigned_share: Decimal = 0.01
+}
+
+------------------------------------------------------------
+-- Invariants
+------------------------------------------------------------
+
+-- SQL: rowConditions on l3p_webapp.customers ("exit_date is null or exit_date >= entry_date")
+invariant CustomerExitNotBeforeEntry {
+    for customer in Customer:
+        customer.exit_dt != null implies customer.exit_dt >= customer.entry_dt
+}
+
+-- SQL: rowConditions on l2_sales.fct_invoice
+invariant CreditNotesAreNegative {
+    for invoice in Invoice:
+        invoice.credit_note_fl implies invoice.gross_amt <= 0
+}
+
+-- SQL: assertion l2_sales/assert_fct_invoice_customer_assigned, which checks it per month
+invariant MostInvoicesHaveACustomer {
+    (Invoice where customer = null).count <= config.max_unassigned_share * Invoice.count
+}
+
+------------------------------------------------------------
+-- Surfaces
+------------------------------------------------------------
+
+surface WebappCustomers {
+    facing app: WebApp
+    context customer: Customer
+
+    exposes:
+        customer.customer_num
+        customer.customer_ds
+        customer.country_cd
+        customer.entry_dt
+        customer.exit_dt
+        customer.active_fl
+        customer.update_dt
+
+    @guarantee NoSentinelRows
+        -- The app never sees the 'na' row: every exposed customer is a real ERP customer.
+
+    @guarantee UniqueCustomers
+        -- Each customer appears once, identified by customer_num.
+
+    @guidance
+        -- l3p_webapp.customers renames the fields to the app's fixed names (CLAUDE.md):
+        -- customer_num -> id (int64), customer_ds -> name, country_cd -> country,
+        -- entry_dt -> entry_date, exit_dt -> exit_date, active_fl -> is_active,
+        -- update_dt -> updated_at. customer_hash carries the customer's surrogate key, which
+        -- is the entity's identity rather than a field.
+}
+
+------------------------------------------------------------
+-- Open Questions
+------------------------------------------------------------
+
+open question "Do credit notes reduce a customer's revenue in reports, or are they shown separately?"

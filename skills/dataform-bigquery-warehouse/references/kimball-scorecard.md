@@ -64,7 +64,7 @@ The scope is the L2 models plus the L3R presentation views. L3P tables are machi
 | R13 | Naming conventions | Consistent, business-friendly names | 1 | ≥ 90% of column aliases carry a valid suffix, and ≥ 90% of L2 models a `dim_`/`fct_`/`rel_`/`kpi_` prefix | auto |
 | R14 | Presentation area for people | Business users query star schemas, never the staging area | 1 | Every L3R model reads only L2 and L3R | auto |
 | R15 | Data-quality screens | The data-quality screens of Kimball's ETL subsystems | 2 | ≥ 90% of typed L2 models have assertions, and at least one custom cross-row assertion exists | auto |
-| R16 | Documentation | Business metadata for the people who use the data | 2 | ≥ 90% of L2 and L3 models are in `docs/glossary.md` | auto |
+| R16 | Documentation | Business metadata for the people who use the data | 2 | ≥ 90% of L2 and L3 models are in the `objects` of `docs/glossary.json` | auto |
 
 The critical criteria are R1, R2, R3 and R5.
 
@@ -88,7 +88,7 @@ Use these to score a single model in a review. Score only the criteria that appl
 | M12 | Bridge weights | rel with weights | 2 | Weights sum to 100 per group, and an assertion enforces it |
 | M13 | Atomic source | kpi | 2 | Built from an atomic `fct_` model |
 | M14 | Naming | all | 1 | The model's prefix is right, and every column has a valid suffix |
-| M15 | Glossary | all | 1 | The model and its business terms are in `docs/glossary.md` |
+| M15 | Glossary | all | 1 | The model is in the glossary's `objects` and its business terms in `terms` (`docs/glossary.json`); an L3 model is also in `docs/data-dictionary.json` |
 
 Critical for the gate: M1, M2, M3, M5, M8 and M10.
 

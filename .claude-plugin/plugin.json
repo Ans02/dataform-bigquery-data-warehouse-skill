@@ -1,6 +1,6 @@
 {
   "name": "dataform-bigquery-warehouse",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Claude Code skill for designing, building and reviewing layered data warehouses on Google BigQuery with Google Dataform (SQLX): layer architecture, naming conventions, surrogate keys, sentinel rows, dimensional modeling patterns, contracts for apps and reports, assertions, verification, a self-maintaining glossary, and project templates.",
   "author": {
     "name": "Ans02"
@@ -16,6 +16,8 @@
     "data-warehouse",
     "data-modeling",
     "dimensional-modeling",
+    "allium",
+    "behavioural-specification",
     "analytics-engineering",
     "data-engineering",
     "elt",

@@ -1,0 +1,177 @@
+{
+  "$schema": "./schemas/glossary.schema.json",
+  "kind": "glossary",
+  "format_version": 1,
+  "organization": "<Organization>",
+  "target": {
+    "project": "<project>",
+    "location": "<location>"
+  },
+  "last_full_review": {
+    "date": "<YYYY-MM-DD>",
+    "branch": "main"
+  },
+  "layers": [
+    { "id": "declaration", "schema_pattern": "declaration_{source}", "purpose": "Read-only references to raw tables loaded by the ELT jobs" },
+    { "id": "l1", "schema_pattern": "l1_{source}", "purpose": "One model per raw table. Columns keep their source names" },
+    { "id": "l2", "schema_pattern": "l2_{business_unit}", "purpose": "Business logic, one schema per business unit, plus shared schemas" },
+    { "id": "l3p", "schema_pattern": "l3p_{target}", "purpose": "Tables read by a program (machine to machine)" },
+    { "id": "l3r", "schema_pattern": "l3r_{audience}", "purpose": "Views read by people through BI" },
+    { "id": "assertion", "schema_pattern": "dataform_assertions", "purpose": "Data-quality checks" }
+  ],
+  "schemas": [
+    { "id": "l2_masterdata", "layer": "l2", "business_unit": "shared", "description": "Conformed dimensions (customer, …)" },
+    { "id": "l2_relationship", "layer": "l2", "business_unit": "shared", "description": "Bridges between business units and their systems" },
+    { "id": "l2_sales", "layer": "l2", "business_unit": "sales", "description": "Sales: invoices, …" },
+    { "id": "l3p_webapp", "layer": "l3p", "reader": "program", "description": "Web app backend (sync job)" },
+    { "id": "l3r_sales", "layer": "l3r", "reader": "people", "description": "Sales dashboard" }
+  ],
+  "sources": [
+    { "id": "erp", "name": "ERP", "l1_schema": "l1_erp", "system": "<system>", "main_data": ["Customers", "Invoices"], "load_cadence": "<daily>" },
+    { "id": "crm", "name": "CRM", "l1_schema": "l1_crm", "system": "<system>", "main_data": ["Accounts"], "load_cadence": "<daily>" }
+  ],
+  "naming": {
+    "table_prefixes": [
+      { "prefix": "dim_", "meaning": "Dimension" },
+      { "prefix": "fct_", "meaning": "Fact" },
+      { "prefix": "rel_", "meaning": "Bridge or mapping" },
+      { "prefix": "kpi_", "meaning": "Pre-aggregated measures" }
+    ],
+    "column_suffixes": [
+      { "suffix": "_id", "meaning": "Natural or source identifier", "examples": ["customer_id", "stripe_charge_id"] },
+      { "suffix": "_sk", "meaning": "Hashed or integer warehouse surrogate key", "examples": ["customer_sk"] },
+      { "suffix": "_cd", "meaning": "Code", "examples": ["country_cd"] },
+      { "suffix": "_num", "meaning": "Assigned number, not a count", "examples": ["customer_num", "invoice_num"] },
+      { "suffix": "_ds", "meaning": "Description", "examples": ["customer_ds"] },
+      { "suffix": "_dt", "meaning": "Date or timestamp", "examples": ["entry_dt"] },
+      { "suffix": "_fl", "meaning": "Flag", "examples": ["active_fl"] },
+      { "suffix": "_qty", "meaning": "Quantity", "examples": ["returned_qty"] },
+      { "suffix": "_cnt", "meaning": "Count", "examples": ["invoice_cnt"] },
+      { "suffix": "_amt", "meaning": "Amount", "examples": ["gross_amt"] },
+      { "suffix": "_pct", "meaning": "Percentage", "examples": ["occupancy_pct"] },
+      { "suffix": "_ytd", "meaning": "Year-to-date measure", "examples": ["revenue_ytd"] },
+      { "suffix": "_mtd", "meaning": "Month-to-date measure", "examples": ["spend_mtd"] },
+      { "suffix": "_qtd", "meaning": "Quarter-to-date measure", "examples": ["revenue_qtd"] },
+      { "suffix": "_utc", "meaning": "Coordinated Universal Time", "examples": ["created_at_utc"] },
+      { "suffix": "_url", "meaning": "URL", "examples": ["landing_page_url"] },
+      { "suffix": "_uri", "meaning": "URI", "examples": ["avatar_uri"] },
+      { "suffix": "_ip", "meaning": "IP address", "examples": ["client_ip", "signup_ip_address"] },
+      { "suffix": "_os", "meaning": "Operating system", "examples": ["device_os", "os_version"] },
+      { "suffix": "_geo", "meaning": "Geographic value", "examples": ["store_geo"] },
+      { "suffix": "_lat", "meaning": "Latitude", "examples": ["store_lat"] },
+      { "suffix": "_lon", "meaning": "Longitude", "examples": ["store_lon"] }
+    ],
+    "column_prefixes": [
+      { "prefix": "avg_", "meaning": "Average", "examples": ["avg_gross_amt"] },
+      { "prefix": "min_", "meaning": "Minimum", "examples": ["min_document_dt"] },
+      { "prefix": "max_", "meaning": "Maximum", "examples": ["max_document_dt"] }
+    ],
+    "rules": [
+      "Use _sk for generated warehouse keys and _id for natural or source identifiers. Avoid pk/fk when _id or _sk already identifies the key role.",
+      "Use _amount or _count instead of _amt or _cnt when readability matters more than brevity."
+    ],
+    "surrogate_keys": {
+      "strategy": "md5_hex",
+      "defined_in": "includes/keys.js",
+      "rationale": "<why it fits this system>",
+      "expression": "coalesce(to_hex(md5(cast(id as string))), to_hex(md5('nd')))"
+    },
+    "sentinels": [
+      { "id": "not_assigned", "helper": "keys.unknown()", "value": "to_hex(md5('na'))", "label": "Not Assigned", "meaning": "Not assigned: a lookup failed, or the dimension's sentinel row" },
+      { "id": "no_data", "helper": "keys.noData()", "value": "to_hex(md5('nd'))", "meaning": "No data: the source key was null" }
+    ],
+    "deviations": []
+  },
+  "terms": [
+    {
+      "id": "customer",
+      "term": "Kunde",
+      "language": "de",
+      "english": "customer",
+      "business_unit": "masterdata",
+      "definition": "<definition agreed with the business unit>",
+      "synonyms": ["client"],
+      "used_in": ["l2_masterdata.dim_customer", "l3r_sales.dim_customer", "l3p_webapp.customers"]
+    }
+  ],
+  "code_lists": [
+    {
+      "id": "invoice_document_type",
+      "title": "Invoice document type",
+      "source_field": "l1_erp.invoice.document_type",
+      "column": "l2_sales.fct_invoice.credit_note_fl",
+      "decoded_in": ["l2_sales.fct_invoice"],
+      "fallback": "Any other value, or null, gives credit_note_fl = false",
+      "values": [
+        { "code": "CREDIT_NOTE", "meaning": "Credit note: amounts are negative, credit_note_fl = true" }
+      ]
+    },
+    {
+      "id": "crm_erp_match_status",
+      "title": "CRM to ERP customer match status",
+      "column": "l2_relationship.rel_crm_erp_customer.match_status_cd",
+      "decoded_in": ["l2_relationship.rel_crm_erp_customer"],
+      "values": [
+        { "code": "matched", "meaning": "The CRM account carries the number of an existing ERP customer" },
+        { "code": "crm only", "meaning": "Active CRM account without a matching ERP customer" },
+        { "code": "erp only", "meaning": "ERP customer that no active CRM account points to" }
+      ]
+    },
+    {
+      "id": "crm_account_state",
+      "title": "CRM account state",
+      "source_field": "l1_crm.account.statecode",
+      "decoded_in": ["l2_relationship.rel_crm_erp_customer"],
+      "fallback": "Rows with any other value are filtered out",
+      "values": [
+        { "code": 0, "meaning": "Active" }
+      ]
+    }
+  ],
+  "hardcoded_ids": [
+    {
+      "id": "excluded_customer_nums",
+      "where": "includes/constants.js",
+      "values": ["900001", "900002"],
+      "meaning": "ERP test and training customers, excluded from l2_masterdata.dim_customer"
+    }
+  ],
+  "calendar": {
+    "flags": [
+      { "id": "cy_fl", "meaning": "Date is in the current year", "computed_as": "extract(year from date_dt) = extract(year from current_date())" }
+    ],
+    "rules": [],
+    "cutoffs": [
+      {
+        "id": "erp_invoice_history_start",
+        "source": "erp",
+        "object": "l1_erp.invoice",
+        "rule": "History starts on 2020-01-01: earlier invoices were re-keyed in the migration and can't be reconciled"
+      }
+    ]
+  },
+  "measures": [
+    { "id": "sales.gross_amt", "column": "gross_amt", "business_unit": "sales", "models": ["l2_sales.fct_invoice", "l3r_sales.fct_invoice"], "meaning": "Invoice total including VAT", "source_field": "l1_erp.invoice.gross_amount", "unit": "<currency>", "sign": "Negative for credit notes" },
+    { "id": "sales.net_amt", "column": "net_amt", "business_unit": "sales", "models": ["l2_sales.fct_invoice", "l3r_sales.fct_invoice"], "meaning": "Invoice total excluding VAT", "source_field": "l1_erp.invoice.net_amount", "unit": "<currency>", "sign": "Negative for credit notes" },
+    { "id": "sales.vat_amt", "column": "vat_amt", "business_unit": "sales", "models": ["l2_sales.fct_invoice", "l3r_sales.fct_invoice"], "meaning": "VAT on the invoice", "source_field": "l1_erp.invoice.vat_amount", "unit": "<currency>", "sign": "Negative for credit notes" },
+    { "id": "sales.open_amt", "column": "open_amt", "business_unit": "sales", "models": ["l2_sales.fct_invoice", "l3r_sales.fct_invoice"], "meaning": "Amount not yet paid", "source_field": "l1_erp.invoice.open_amount", "unit": "<currency>", "sign": "<as delivered by the ERP>" }
+  ],
+  "objects": [
+    { "id": "l2_masterdata.dim_customer", "layer": "l2", "schema": "l2_masterdata", "name": "dim_customer", "type": "view", "grain": "Customer", "description": "ERP customers with customer number, name, country and activity flag, plus the 'na' row" },
+    { "id": "l2_sales.fct_invoice", "layer": "l2", "schema": "l2_sales", "name": "fct_invoice", "type": "view", "grain": "Invoice document", "description": "ERP invoices and credit notes with customer and amounts" },
+    { "id": "l2_relationship.rel_crm_erp_customer", "layer": "l2", "schema": "l2_relationship", "name": "rel_crm_erp_customer", "type": "view", "grain": "CRM account × ERP customer", "description": "Match on the ERP number typed into the CRM; misses kept with match_status_cd" },
+    { "id": "l3p_webapp.customers", "layer": "l3p", "schema": "l3p_webapp", "name": "customers", "type": "table", "grain": "Customer", "description": "Customer list for the web app", "fixed_fields": ["id", "name", "country", "entry_date", "exit_date", "is_active", "updated_at"] },
+    { "id": "l3r_sales.dim_customer", "layer": "l3r", "schema": "l3r_sales", "name": "dim_customer", "type": "view", "grain": "Customer", "description": "Customer dimension for the sales dashboard, 'na' row included" },
+    { "id": "l3r_sales.fct_invoice", "layer": "l3r", "schema": "l3r_sales", "name": "fct_invoice", "type": "view", "grain": "Invoice document", "description": "Invoices of the last 10 full years plus the current year" },
+    { "id": "l3r_sales.fct_last_refresh", "layer": "l3r", "schema": "l3r_sales", "name": "fct_last_refresh", "type": "incremental", "grain": "Run", "description": "Refresh heartbeat" }
+  ],
+  "pitfalls": [
+    {
+      "id": "example_pitfall",
+      "where": "<schema.model.column>",
+      "suggests": "<what the name suggests>",
+      "actually": "<what the SQL does>",
+      "as_of": "<YYYY-MM-DD>"
+    }
+  ]
+}

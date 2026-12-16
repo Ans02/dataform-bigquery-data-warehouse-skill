@@ -8,6 +8,7 @@ config {
 -- Every invoice should resolve to a real customer. Unresolved invoices still flow through
 -- (customer_sk = the unknown key), so totals stay complete, but more than 1% in a month means the
 -- customer feed or the key computation broke. Returns the offending months; fix in l1_erp.
+-- Spec: specs/sales.allium, invariant MostInvoicesHaveACustomer (config max_unassigned_share).
 
 select
   date_trunc(document_dt, month)             as month_dt

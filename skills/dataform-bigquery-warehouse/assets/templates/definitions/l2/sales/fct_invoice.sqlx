@@ -4,12 +4,17 @@ config {
   name: "fct_invoice",
   assertions: {
     uniqueKey: ["invoice_sk"],
-    nonNull: ["customer_sk", "document_dt"]
+    nonNull: ["customer_sk", "document_dt"],
+    rowConditions: [
+      // specs/sales.allium, invariant CreditNotesAreNegative
+      "not credit_note_fl or gross_amt <= 0"
+    ]
   }
 }
 
 -- Grain: one row per ERP invoice document. Credit notes are included with negative amounts
 -- and credit_note_fl = true; reports decide whether to net them.
+-- Spec: specs/sales.allium, entity Invoice.
 
 with
 l1_erp_invoice as (
