@@ -72,7 +72,7 @@ Rules:
 
 - L1 keeps the source language. Column names are often German, Italian or vendor jargon.
 - L2 and L3R use English column names. Values shown to users (status labels, category names) can stay in the users' language.
-- Keep a glossary in CLAUDE.md (source term → English term), so the same source term always turns into the same English word.
+- Record every source term and its English word in the glossary's `terms` (`docs/glossary.json`), so the same source term always turns into the same English word.
 
 ## CTEs and aliases
 

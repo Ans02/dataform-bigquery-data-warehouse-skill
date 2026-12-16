@@ -4,7 +4,8 @@
 Collects static evidence for the Kimball scorecard (references/kimball-scorecard.md):
 grain declarations, grain assertions, unknown-member rows, conformed dimensions, the bus
 matrix, calendars, aggregates, naming, assertions and glossary coverage. It reads
-definitions/**/*.sqlx and docs/glossary.md, never connects to BigQuery, and needs only the
+definitions/**/*.sqlx and docs/glossary.json (or a legacy docs/glossary.md), never connects to
+BigQuery, and needs only the
 Python standard library.
 
 The checks are regex heuristics: treat the output as evidence to confirm, not as a verdict.
@@ -236,15 +237,26 @@ def scan(root: Path) -> dict:
     custom_assertions = [m for m in models if m["type"] == "assertion"]
     assert_pct = pct(sum(m["any_assertion"] for m in l2_typed), len(l2_typed))
 
-    # R16 glossary
-    glossary_path = root / "docs" / "glossary.md"
+    # R16 glossary: the objects catalogue of docs/glossary.json, or names found in a legacy glossary.md
+    glossary_path = root / "docs" / "glossary.json"
+    if not glossary_path.exists() and (root / "docs" / "glossary.md").exists():
+        glossary_path = root / "docs" / "glossary.md"
     glossary_pct = None
     missing_in_glossary = []
     if glossary_path.exists():
         gtext = glossary_path.read_text(encoding="utf-8", errors="replace")
         catalogued = [m for m in models if m["layer"] in ("l2", "l3p", "l3r") and m["type"] != "assertion"]
-        missing_in_glossary = [f'{m["schema"]}.{m["name"]}' for m in catalogued
-                               if not re.search(rf"(?<![\w]){re.escape(m['name'])}(?![\w])", gtext)]
+        if glossary_path.suffix == ".json":
+            try:
+                objects = json.loads(gtext).get("objects", [])
+                listed = {o.get("id") for o in objects if isinstance(o, dict)}
+            except (json.JSONDecodeError, AttributeError):
+                listed = set()
+            missing_in_glossary = [f'{m["schema"]}.{m["name"]}' for m in catalogued
+                                   if f'{m["schema"]}.{m["name"]}' not in listed]
+        else:
+            missing_in_glossary = [f'{m["schema"]}.{m["name"]}' for m in catalogued
+                                   if not re.search(rf"(?<![\w]){re.escape(m['name'])}(?![\w])", gtext)]
         glossary_pct = pct(len(catalogued) - len(missing_in_glossary), len(catalogued))
 
     grain_pct = pct(sum(m["grain_declared"] for m in l2_typed), len(l2_typed))
@@ -269,7 +281,7 @@ def scan(root: Path) -> dict:
         "R14": (coverage_score(pct(len(l3r_ok), len(l3r))) if l3r else None, f"{len(l3r_ok)} of {len(l3r)} L3R models read only L2/L3R"),
         "R15": (r15, f"{assert_pct}% of L2 dim/fct/rel/kpi models have assertions; {len(custom_assertions)} custom assertion model(s)"),
         "R16": (coverage_score(glossary_pct) if glossary_path.exists() else 0,
-                f"{glossary_pct}% of L2/L3 models named in docs/glossary.md" if glossary_path.exists() else "no docs/glossary.md"),
+                f"{glossary_pct}% of L2/L3 models in docs/{glossary_path.name}" if glossary_path.exists() else "no docs/glossary.json"),
     }
     earned = sum(results[c][0] * CRITERIA[c][1] for c in results if results[c][0] is not None)
     possible = sum(2 * CRITERIA[c][1] for c in results if results[c][0] is not None)
@@ -357,7 +369,7 @@ def render_markdown(r: dict, show_all: bool) -> str:
         out += ["## Calendars", ""] + [f"- `{x['model']}`: {'generates dates' if x['generated'] else 'derived'}" for x in r["calendars"]] + [""]
     for key, title in (("kpi_without_fact", "kpi_ models that don't read a fct_ model"),
                        ("l3r_reading_below_l2", "L3R models that read below L2"),
-                       ("missing_in_glossary", "Models missing from docs/glossary.md")):
+                       ("missing_in_glossary", "Models missing from the glossary")):
         if r[key]:
             out += [f"## {title}", ""] + [f"- `{x}`" for x in r[key][:40]] + (["- …"] if len(r[key]) > 40 else []) + [""]
     dims = r["bus_matrix"]["dimensions"]

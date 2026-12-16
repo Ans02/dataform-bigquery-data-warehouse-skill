@@ -1,9 +1,9 @@
 ---
 name: dataform-bigquery-warehouse
-description: Design, build, extend and review a layered BigQuery warehouse in Google Dataform (SQLX) - declarations, L1 source models, L2 schemas per business unit of the company, L3P presentation tables for machine-to-machine targets (apps, APIs, CRM, reverse ETL) and L3R reporting views for people (BI dashboards). Covers schema, table and column naming, hashed surrogate keys chosen for the system (MD5, FARM_FINGERPRINT or SHA-256), "not assigned" sentinel rows, bridge (rel_) and KPI tables, snapshot history, target contracts, assertions, verification, sqlfluff and CI. Keeps the repository glossary, Gold-layer data dictionary and warehouse manifest current on every change and checks them before every commit. Scores a warehouse or model against Kimball dimensional modeling. Use when writing or reviewing Dataform/SQLX models, adding a source system or business unit, choosing view vs table vs incremental, exposing data to an application or a dashboard, debugging fan-out, duplicate keys or cyclic references, or bootstrapping a new Dataform repository.
+description: Design, build, extend and review a layered BigQuery warehouse in Google Dataform (SQLX) - declarations, L1 source models, L2 schemas per business unit, L3P tables for programs (apps, APIs, CRM, reverse ETL) and L3R views for people (BI). Covers naming, surrogate keys chosen for the system (MD5, FARM_FINGERPRINT or SHA-256), "not assigned" sentinel rows, bridge and KPI tables, snapshot history, target contracts, assertions, verification, sqlfluff and CI. Keeps the JSON glossary, data dictionary and manifest current and checks them before every commit. Scores a warehouse against Kimball. Use when writing or reviewing Dataform/SQLX models, adding a source or business unit, choosing view vs table vs incremental, exposing data to an app or dashboard, debugging fan-out, duplicate keys or cycles, or bootstrapping a Dataform repository.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Dataform BigQuery data warehouse
@@ -36,22 +36,23 @@ How to ask:
 
 Don't ask about what the conventions already decide (naming, key formula, model shape), or about what the data shows unambiguously.
 
-## Keep the glossary current
+## Keep the glossary and data dictionary current
 
-Every repository keeps one glossary at `docs/glossary.md`. It covers the layers, the sources, business terms (source language → English), codes, measures, every L2 and L3 object, and the names that mislead, and it describes what the SQL does now.
+Every repository keeps one glossary at `docs/glossary.json` and one Gold-layer data dictionary at `docs/data-dictionary.json`. Both are JSON validated by the schemas in `docs/schemas/`, with a stable `id` on every record, so MCP servers, agents, `jq` and CI read them directly. The glossary covers the layers, schemas, sources, business terms (source language → English), codes, measures, every L2 and L3 object (`objects`), and the names that mislead (`pitfalls`). It describes what the SQL does now. [references/glossary.md](references/glossary.md) gives the structure, the ids and which change updates which key.
 
-- **Read it before you work.** Take column names from its business terms, code meanings from its code lists, and existing models from its catalogues. When the glossary and the SQL disagree, the SQL is the truth: fix the glossary.
-- **Update it in every change.** A change to `definitions/` or `includes/` isn't done until the glossary matches it. That covers new, renamed or removed models, columns, business terms, codes, measures, sources, business units, targets and cut-offs, plus any misleading name you find. Update it in the same change, not in a later clean-up.
-- **Check it before every commit.** Walk the staged diff through the update table in [references/glossary.md](references/glossary.md), update and stage `docs/glossary.md`, and name the changed sections in the commit message. If nothing in the change belongs in the glossary, add the trailer `Glossary: unchanged` to the message.
-- **No glossary yet?** Offer to create one from [assets/templates/docs/glossary.md](assets/templates/docs/glossary.md), filled in from the existing models.
+- **Read them before you work.** Take column names from `terms`, code meanings from `code_lists`, and existing models from `objects`. Fetch one record with `python3 "${CLAUDE_SKILL_DIR}/scripts/docs_tool.py" get <repo> <id>` or `jq`. When the documents and the SQL disagree, the SQL is the truth: fix the documents.
+- **Update them in every change.** A change to `definitions/` or `includes/` isn't done until the documents match it. That covers new, renamed or removed models, columns, business terms, codes, measures, sources, business units, targets and cut-offs, plus any misleading name you find. Update them in the same change, not in a later clean-up.
+- **Check them before every commit.** Walk the staged diff through the update table in [references/glossary.md](references/glossary.md), update and stage the files, run `docs_tool.py check <repo>`, and name the changed keys in the commit message. If nothing in the change belongs in the glossary, add the trailer `Glossary: unchanged` to the message.
+- **Edit the JSON, never a copy.** For people, `docs_tool.py render` prints Markdown; don't commit a rendered copy.
+- **No glossary or dictionary yet?** Offer to create them from [assets/templates/docs/glossary.json](assets/templates/docs/glossary.json) and [assets/templates/docs/data-dictionary.json](assets/templates/docs/data-dictionary.json), with [assets/templates/docs/schemas/](assets/templates/docs/schemas/), filled in from the existing models. A repository with a Markdown glossary is migrated the same way: move every row into its JSON key, then delete the Markdown file.
 
-The plugin ships a commit hook (`hooks/hooks.json`, script `scripts/glossary-gate.sh`) that enforces the commit check. It blocks Claude's `git commit` when files under `definitions/` or `includes/` change without `docs/glossary.md`, until the glossary is staged or the message carries `Glossary: unchanged`.
+The plugin ships a commit hook (`hooks/hooks.json`, script `scripts/glossary-gate.sh`) that enforces the commit check. It blocks Claude's `git commit` when files under `definitions/` or `includes/` change without `docs/glossary.json`, until the glossary is staged or the message carries `Glossary: unchanged`.
 
 ### Data dictionary and Manifest
 
-Every repository also keeps `docs/data-dictionary.md` and `docs/manifest.md`. If either is missing, create it from [assets/templates/docs/data-dictionary.md](assets/templates/docs/data-dictionary.md) or [assets/templates/docs/manifest.md](assets/templates/docs/manifest.md), populated from the actual Dataform models; don't leave the template placeholders in place.
+Every repository also keeps `docs/manifest.md`. If it is missing, create it from [assets/templates/docs/manifest.md](assets/templates/docs/manifest.md), populated from the actual Dataform models; don't leave the template placeholders in place.
 
-- The **data dictionary** documents every L3P and L3R output model and column: model grain and purpose, column names and types, business descriptions and synonyms, plus verified examples, allowed values or constraints where applicable. Keep it aligned with the models' Dataform descriptions. Never guess meanings or values, and never include sensitive real-world values.
+- The **data dictionary** documents every L3P and L3R output model and column: model grain, purpose, reader and scope, column names and BigQuery types, business descriptions and synonyms, the glossary terms and code lists they use, plus verified examples, allowed values or constraints where applicable. Keep it aligned with the models' Dataform descriptions. Never guess meanings, types or values, and never include sensitive real-world values.
 - The **Manifest** is the warehouse inventory and direct-lineage index. List every Dataform model with its layer, schema, name, materialization, grain, purpose and direct upstream `ref()` dependencies; record the L3P target or L3R audience where applicable.
 - **Before every commit**, review the staged changes against both documents. Update and stage either document in the same change whenever its contents are affected; if a change does not affect a document, leave it unchanged. Keep both current after model additions, removals, renames, schema or materialization changes, grain or description changes, column changes, and dependency changes.
 
@@ -182,7 +183,7 @@ Document every table in the Gold layer (L3P and L3R) with its grain and purpose 
 2. Add one L1 model per declaration in `definitions/l1/<source>/`. Select the useful columns, cast types, preserve source names, and add the hashed primary and foreign keys as `_sk` columns with `keys.surrogate`. Put intentional cut-offs here with a comment, for example `where fiscal_year > 2022 -- earlier extracts are unreliable`. Add only cut-offs that someone has confirmed; never invent one.
 3. Choose the materialization. A snapshot feed (a full or windowed export every day) gets the change-capture stack from [references/modeling-patterns.md](references/modeling-patterns.md).
 4. Run `dataform compile`. The source reaches L2 only when a business unit's model needs it.
-5. Add the source to the glossary (§2 source systems), and any release cut-off to §6.
+5. Add the source to the glossary (`sources`), and any release cut-off to `calendar.cutoffs`.
 
 ### Add or change an L2 model
 
@@ -192,7 +193,7 @@ Document every table in the Gold layer (L3P and L3R) with its grain and purpose 
 4. Dimensions: append the sentinel row with `union all strict corresponding`.
 5. Declare `assertions: { uniqueKey: [...] }` on the grain.
 6. Verify the change before calling it done. Compile it. Compare the row count and the distinct key count with the driving source. Check every join for fan-out. Reconcile the totals against the source. Follow one known entity end to end. The queries are in [references/quality-and-testing.md](references/quality-and-testing.md).
-7. Update the glossary: the model in §8, new business terms in §4, codes in §5, measures in §7, and anything misleading in §10.
+7. Update the glossary: the model in `objects`, new business terms in `terms`, codes in `code_lists`, measures in `measures`, and anything misleading in `pitfalls`.
 
 ### Serve a machine-to-machine target (L3P)
 
@@ -200,12 +201,12 @@ Document every table in the Gold layer (L3P and L3R) with its grain and purpose 
 2. Emit exactly the target's column names and types, taken from the target's schema, its API documentation or its owner. If none of these is available, ask; never invent field names. Record them in CLAUDE.md as do-not-rename.
 3. Filter out sentinel rows and cast to the target's types. Copy the target database's NOT NULL and CHECK constraints into `nonNull` and `rowConditions`, so a bad row fails in Dataform rather than in the sync.
 4. Treat the schema as an API. Adding a column is safe. Renaming or removing a column, or changing its type, needs the target owner's agreement and a coordinated release.
-5. Add the model to the glossary (§9), with the target system and its fixed field names.
+5. Add the model to the glossary (`objects`, with its `fixed_fields`) and to the data dictionary, column by column with `fixed_name: true` on the names the target imposes.
 6. For table functions, delta feeds, demo rows and reverse ETL, see [references/presentation-contracts.md](references/presentation-contracts.md).
 
 ### Add reporting for people (L3R)
 
-Create `l3r_<audience>` (management, a business unit's team, a regulator) with thin views over L2. Re-expose the dimensions the report needs, so the BI model connects to a single dataset. Apply the report's scope here (`latest_fl = 1`, the last N years). Add a `fct_last_refresh` heartbeat, and add the models to the glossary (§9). See [references/presentation-contracts.md](references/presentation-contracts.md).
+Create `l3r_<audience>` (management, a business unit's team, a regulator) with thin views over L2. Re-expose the dimensions the report needs, so the BI model connects to a single dataset. Apply the report's scope here (`latest_fl = 1`, the last N years). Add a `fct_last_refresh` heartbeat, and add the models to the glossary (`objects`) and the data dictionary. See [references/presentation-contracts.md](references/presentation-contracts.md).
 
 ### Review a model or a pull request
 
@@ -227,7 +228,7 @@ To score the warehouse, or one model, against Kimball's dimensional modeling, fo
 4. Choose the key strategy for this system in `includes/keys.js` (references/keys-and-sentinels.md, "Choosing a key strategy"). If you don't know where the keys travel or which BI tool reads them, ask.
 5. Run `npm install --save-exact @dataform/core`, which pins the current core version in `package.json`.
 6. Run `dataform compile`.
-7. Fill in `docs/glossary.md`, `docs/data-dictionary.md` and `docs/manifest.md` for the new project using the templates, and replace all example rows.
+7. Fill in `docs/glossary.json`, `docs/data-dictionary.json` and `docs/manifest.md` for the new project, replacing all example records, until `docs_tool.py check --strict` passes.
 
 For tooling and operations, see [references/tooling-and-ops.md](references/tooling-and-ops.md).
 
@@ -271,6 +272,6 @@ For tooling and operations, see [references/tooling-and-ops.md](references/tooli
 | [references/quality-and-testing.md](references/quality-and-testing.md) | Assertions, verification queries, reconciliation, refactor safety |
 | [references/tooling-and-ops.md](references/tooling-and-ops.md) | CLI, sqlfluff, CI, service accounts and IAM, scheduling, documentation |
 | [references/review-checklist.md](references/review-checklist.md) | Reviewing a model or a pull request |
-| [references/glossary.md](references/glossary.md) | Reading or updating `docs/glossary.md`: its structure, which change updates which section, the pre-commit check |
+| [references/glossary.md](references/glossary.md) | Reading or updating `docs/glossary.json` and `docs/data-dictionary.json`: structure, ids, which change updates which key, the pre-commit check, serving them over MCP |
 | [references/kimball-scorecard.md](references/kimball-scorecard.md) | Scoring the warehouse or a model against Kimball: criteria, weights, grades, the scan script, the report template |
 | [assets/templates/](assets/templates/) | Bootstrapping a repo, or starting a new model |

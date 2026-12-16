@@ -4,7 +4,11 @@ config {
   name: "fct_invoice",
   assertions: {
     uniqueKey: ["invoice_sk"],
-    nonNull: ["customer_sk", "document_dt"]
+    nonNull: ["customer_sk", "document_dt"],
+    rowConditions: [
+      // credit notes carry negative amounts
+      "not credit_note_fl or gross_amt <= 0"
+    ]
   }
 }
 

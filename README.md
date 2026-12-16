@@ -34,7 +34,7 @@ In medallion-architecture terms, declarations and L1 are roughly bronze, L2 is s
 - Applies known-good patterns: cross-system bridges that keep their misses, validity windows, change capture of snapshot feeds, reconstructed history, peer-group banding without cycles, weighted allocation.
 - Builds machine-to-machine contracts (names and types the target system dictates, its constraints mirrored as assertions, table functions) and reports for people (thin scoped views, refresh heartbeats).
 - Asks before guessing. When the repository and the data don't settle a question (which unit owns a model, what a field means, a business rule, a target's field names), Claude asks with a recommendation instead of inventing an answer, and keeps working on everything else in the meantime.
-- Keeps the repository glossary (`docs/glossary.md`), Gold-layer data dictionary (`docs/data-dictionary.md`) and warehouse manifest (`docs/manifest.md`) current. Claude reviews all three before every commit and updates the docs in the same change whenever their contents are affected. A commit hook blocks Claude's model-changing commits without the glossary, unless the message says `Glossary: unchanged`.
+- Keeps the repository glossary (`docs/glossary.json`), Gold-layer data dictionary (`docs/data-dictionary.json`) and warehouse manifest (`docs/manifest.md`) current. The glossary and the dictionary are JSON with JSON Schemas and a stable id on every record, so MCP servers, agents and CI read them directly; a script checks them against the models, fetches one record, or renders Markdown for people. Claude reviews all three before every commit and updates them in the same change whenever their contents are affected. A commit hook blocks Claude's model-changing commits without the glossary, unless the message says `Glossary: unchanged`.
 - Scores a warehouse or a single model against Kimball's dimensional modeling. There are 16 weighted criteria (grain, conformed dimensions, surrogate keys, unknown members, fact types and additivity, SCDs, bridges and more), graded A to D. A read-only scanner computes the mechanical criteria and generates the bus matrix from the code.
 - Verifies a change with whole-table reconciliation, not spot checks.
 - Reviews models and pull requests against a checklist.
@@ -123,9 +123,10 @@ skills/dataform-bigquery-warehouse/
   SKILL.md                  architecture, conventions, workflows, glossary rule, hard-won rules
   scripts/
     glossary-gate.sh        the commit check (bash and git only)
+    docs_tool.py            check, query (get <id>) and render the JSON glossary and data dictionary
     kimball_scan.py         read-only Kimball scanner and bus-matrix generator (Python 3, standard library)
   references/
-    glossary.md             the repository glossary: structure, what to update when, pre-commit check
+    glossary.md             the JSON glossary and data dictionary: structure, ids, what to update when, MCP
     kimball-scorecard.md    Kimball scoring: 16 repository and 15 model criteria, weights, grades A–D
     layers.md               what each layer may and may not do
     naming.md               schemas, tables, columns, CTEs, tags
@@ -136,7 +137,7 @@ skills/dataform-bigquery-warehouse/
     tooling-and-ops.md      CLI, sqlfluff, CI, IAM, scheduling, docs
     review-checklist.md
   assets/templates/         a small Dataform project that compiles: declaration → L1 → L2 → L3,
-                            docs/glossary.md, data-dictionary.md, manifest.md, .sqlfluff,
+                            docs/glossary.json, data-dictionary.json, schemas/, manifest.md, .sqlfluff,
                             CI workflow, CLAUDE.md skeleton
 ```
 
@@ -182,9 +183,13 @@ Standard GoogleSQL: `union all strict corresponding`, `qualify`, `md5` / `sha256
 
 ### What does the glossary commit hook do?
 
-Every warehouse repository keeps a glossary at `docs/glossary.md`: business terms, codes, measures and every model. When Claude runs `git commit` and the commit changes files under `definitions/` or `includes/` without the glossary, the hook blocks the commit and tells Claude to update the glossary first. A commit that genuinely doesn't affect the glossary goes through with the trailer `Glossary: unchanged`. The hook needs only bash and git, and it does nothing in repositories without a glossary.
+Every warehouse repository keeps a glossary at `docs/glossary.json`: business terms, codes, measures and every model. When Claude runs `git commit` and the commit changes files under `definitions/` or `includes/` without the glossary, the hook blocks the commit and tells Claude to update the glossary first. A commit that genuinely doesn't affect the glossary goes through with the trailer `Glossary: unchanged`. The hook needs only bash and git, and it does nothing in repositories without a glossary.
 
-The skill also maintains `docs/data-dictionary.md` for Gold-layer outputs and `docs/manifest.md` for the model inventory and direct lineage. Claude checks both before every commit and updates them in the same change when the staged changes affect their contents. The hook currently enforces the glossary check only.
+The skill also maintains `docs/data-dictionary.json` for Gold-layer outputs and `docs/manifest.md` for the model inventory and direct lineage. Claude checks both before every commit and updates them in the same change when the staged changes affect their contents. The hook enforces the glossary check only; `scripts/docs_tool.py check` and the template CI workflow validate the JSON files against their schemas and the models.
+
+### Why are the glossary and the data dictionary JSON?
+
+So that programs can use them without parsing Markdown tables. Every record has a stable id (`customer`, `l2_sales.fct_invoice`, `l3r_sales.fct_invoice.gross_amt`), and dictionary columns point to glossary terms and code lists by id. Any MCP server that exposes repository files can serve them as `application/json` resources, and an agent can fetch one record with `docs_tool.py get <repo> <id>` or `jq`. The JSON Schemas in `docs/schemas/` describe every key, so editors validate as you type and CI rejects a misspelled entry. People read them with `docs_tool.py render`, which prints Markdown. Repositories with a legacy `docs/glossary.md` keep working with the hook and the scanner until they migrate.
 
 ### How does the Kimball score work?
 

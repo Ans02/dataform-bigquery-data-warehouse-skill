@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Ans02/dataform-bigquery-data-warehouse-skill/schemas/data-dictionary.schema.json",
+  "title": "Gold-layer data dictionary",
+  "description": "Every L3P (program) and L3R (people) output model of a Dataform/BigQuery warehouse, and every column it exposes. Model ids are {schema}.{name}, so a column is addressed as {schema}.{name}.{column}. Columns point to glossary terms and code lists by id.",
+  "type": "object",
+  "required": ["kind", "format_version", "organization", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "kind": { "const": "data_dictionary" },
+    "format_version": { "const": 1 },
+    "organization": { "type": "string", "minLength": 1 },
+    "models": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/model" }
+    }
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "required": ["id", "layer", "schema", "name", "materialization", "purpose", "grain", "reader", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z0-9_]+$", "description": "{schema}.{name}" },
+        "layer": { "enum": ["l3p", "l3r"] },
+        "schema": { "type": "string" },
+        "name": { "type": "string" },
+        "materialization": { "enum": ["view", "table", "incremental", "operations"] },
+        "purpose": { "type": "string", "description": "What the model is for." },
+        "grain": { "type": "string", "description": "Exactly what one row represents." },
+        "reader": {
+          "type": "object",
+          "required": ["kind", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["program", "people"] },
+            "name": { "type": "string", "description": "The target system (L3P) or the audience (L3R)." }
+          }
+        },
+        "primary_key": { "type": "array", "items": { "type": "string" }, "description": "The columns that identify a row (the uniqueKey assertion)." },
+        "scope": { "type": "string", "description": "Rows filtered in or out at this layer, e.g. 'last 10 full years', 'sentinel row excluded'." },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/column" }
+        }
+      }
+    },
+    "column": {
+      "type": "object",
+      "required": ["name", "type", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "description": "BigQuery type: STRING, INT64, NUMERIC, BOOL, DATE, TIMESTAMP, ..." },
+        "description": { "type": "string", "description": "Business meaning, in plain language." },
+        "nullable": { "type": "boolean", "description": "false only when a nonNull assertion or the SQL guarantees it." },
+        "synonyms": { "type": "array", "items": { "type": "string" } },
+        "terms": { "type": "array", "items": { "type": "string" }, "description": "Glossary term ids (glossary.json terms[].id)." },
+        "code_list": { "type": "string", "description": "Glossary code-list id (glossary.json code_lists[].id) when the column holds codes." },
+        "allowed_values": { "type": "array", "items": { "type": ["string", "number", "boolean"] }, "description": "The complete set of values, when the column is an enumeration." },
+        "examples": { "type": "array", "items": { "type": ["string", "number", "boolean"] }, "description": "Verified, non-sensitive example values." },
+        "constraints": { "type": "array", "items": { "type": "string" }, "description": "Rules the values obey, e.g. the model's rowConditions." },
+        "fixed_name": { "type": "boolean", "description": "L3P: the target imposes this name. Don't rename it." },
+        "source": { "type": "string", "description": "schema.model.column it is taken from." }
+      }
+    }
+  }
+}
