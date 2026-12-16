@@ -9,7 +9,6 @@ config {
 
 -- Grain: one row per ERP customer, plus one 'na' sentinel row.
 -- Conformed customer dimension: every business unit joins here instead of re-reading l1_erp.customer.
--- Spec: specs/sales.allium, external entity Customer (customer_long_ds is display-only).
 
 with
 l1_erp_customer as (

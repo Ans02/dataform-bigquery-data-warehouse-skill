@@ -73,13 +73,6 @@ Raw sources → declarations → L1 → L2 (business units) → L3P (machine to 
 - `docs/manifest.md` inventories every Dataform model and its direct upstream `ref()` dependencies.
 - Review both against the staged diff before every commit; update and stage them in the same change whenever their contents are affected.
 
-## Specs (optional)
-
-`specs/*.allium` holds the Allium specs: one module per `l2_<business_unit>` schema, `masterdata.allium` for the conformed entities, and `specs/targets/` for the L3P target contracts. The SQL implements them; assertions and Dataform unit tests check them.
-
-- Change the spec before the SQL when a business rule changes, then regenerate the assertions and tests.
-- Unresolved `open question` entries: <list, or "none">.
-
 ## Commands
 
 ```bash
@@ -88,7 +81,6 @@ dataform run --dry-run --actions <model>
 dataform run --actions <model> --include-deps
 dataform run --tags l3p_webapp --include-deps
 sqlfluff lint <changed files>
-allium check specs/            # if the Allium CLI is installed
 ```
 
 Never run `dataform format`; it rewrites every file. Match the surrounding style by hand: lowercase keywords, leading commas, 2-space indent, aligned aliases.

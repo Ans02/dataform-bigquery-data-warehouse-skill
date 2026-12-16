@@ -1,6 +1,6 @@
 ---
 name: dataform-bigquery-warehouse
-description: Design, build, extend and review a layered BigQuery warehouse in Google Dataform (SQLX) - declarations, L1 source models, L2 schemas per business unit, L3P tables for programs (apps, APIs, CRM, reverse ETL) and L3R views for people (BI). Covers naming, surrogate keys chosen for the system (MD5, FARM_FINGERPRINT or SHA-256), "not assigned" sentinel rows, bridge and KPI tables, snapshot history, target contracts, assertions, verification, sqlfluff and CI. Keeps the JSON glossary, data dictionary and manifest current and checks them before every commit. Scores a warehouse against Kimball. Optionally captures business rules and target contracts as Allium specs enforced by assertions and unit tests. Use when writing or reviewing Dataform/SQLX models, adding a source or business unit, choosing view vs table vs incremental, exposing data to an app or dashboard, debugging fan-out, duplicate keys or cycles, bootstrapping a Dataform repository, or writing or enforcing an Allium spec for warehouse models.
+description: Design, build, extend and review a layered BigQuery warehouse in Google Dataform (SQLX) - declarations, L1 source models, L2 schemas per business unit, L3P tables for programs (apps, APIs, CRM, reverse ETL) and L3R views for people (BI). Covers naming, surrogate keys chosen for the system (MD5, FARM_FINGERPRINT or SHA-256), "not assigned" sentinel rows, bridge and KPI tables, snapshot history, target contracts, assertions, verification, sqlfluff and CI. Keeps the JSON glossary, data dictionary and manifest current and checks them before every commit. Scores a warehouse against Kimball. Use when writing or reviewing Dataform/SQLX models, adding a source or business unit, choosing view vs table vs incremental, exposing data to an app or dashboard, debugging fan-out, duplicate keys or cycles, or bootstrapping a Dataform repository.
 license: MIT
 metadata:
   version: "1.1.0"
@@ -32,7 +32,7 @@ How to ask:
 2. Ask a specific question with the options and your recommendation. For example: "Is `status_dt` the posting date or the payment date? It's never before `document_dt` and is NULL for open invoices, so I think it's the payment date. Which one should the report use?"
 3. Group related questions into one message instead of asking them one at a time.
 4. Keep working on the parts that don't depend on the answer. Where you need a value in order to continue, put in an explicit placeholder (`<owning_unit>`, `-- TODO: confirm the threshold with finance`), never an invented value, and list the open points at the end.
-5. Write the answer where the next person will find it: CLAUDE.md, the model's header comment, or `docs/`. When the repository has Allium specs (`specs/`), a business rule goes into the spec, and an unresolved one becomes an `open question` there.
+5. Write the answer where the next person will find it: CLAUDE.md, the model's header comment, or `docs/`.
 
 Don't ask about what the conventions already decide (naming, key formula, model shape), or about what the data shows unambiguously.
 
@@ -220,17 +220,6 @@ To score the warehouse, or one model, against Kimball's dimensional modeling, fo
 2. Confirm the flagged results, then score the review criteria by sampling facts and dimensions, citing `file:line`.
 3. Report the percentage, the grade (A–D, with critical criteria able to cap it at C), the evidence, and the improvements ranked by the points they would gain.
 
-### Specify business rules with Allium (optional)
-
-When business rules are contested or numerous, or an L3P target needs a written contract, capture them as an [Allium](https://github.com/juxt/allium) spec in `specs/` and let the SQL implement it. The JUXT Allium skills cover the language. [references/allium-specs.md](references/allium-specs.md) covers how a spec maps to Dataform:
-
-1. One module per `l2_<business_unit>` schema, plus `masterdata.allium` and one surface module per L3P target. Field names equal the L2 column names.
-2. Spec first: `elicit` → `propagate` into config assertions, assertion models and Dataform unit tests → build the models → `weed`. Code first: `distill` the existing L2 models, review the result with the business, then `propagate`.
-3. Invariants become `rowConditions` or assertion models, enums become code checks, `config` becomes `includes/constants.js`, and a surface's `exposes` list is the exact L3P column list.
-4. When a rule changes, change the spec first, then the SQL. Never weaken a generated assertion just to make it pass.
-
-If the Allium skills aren't installed, offer to install them; don't write `.allium` files from memory. Allium doesn't replace this skill's conventions for naming, keys, layers or materialization.
-
 ### Bootstrap a new repository
 
 1. Copy [assets/templates/](assets/templates/) into the new repo, including the dotfiles. It contains a compiling example from declaration to L3, plus `.sqlfluff`, CI and a CLAUDE.md skeleton.
@@ -240,7 +229,6 @@ If the Allium skills aren't installed, offer to install them; don't write `.alli
 5. Run `npm install --save-exact @dataform/core`, which pins the current core version in `package.json`.
 6. Run `dataform compile`.
 7. Fill in `docs/glossary.json`, `docs/data-dictionary.json` and `docs/manifest.md` for the new project, replacing all example records, until `docs_tool.py check --strict` passes.
-8. `specs/sales.allium` is an example Allium spec. Rewrite it with confirmed rules if the team wants specs; otherwise delete `specs/` and the `-- Spec:` header lines.
 
 For tooling and operations, see [references/tooling-and-ops.md](references/tooling-and-ops.md).
 
@@ -285,6 +273,5 @@ For tooling and operations, see [references/tooling-and-ops.md](references/tooli
 | [references/tooling-and-ops.md](references/tooling-and-ops.md) | CLI, sqlfluff, CI, service accounts and IAM, scheduling, documentation |
 | [references/review-checklist.md](references/review-checklist.md) | Reviewing a model or a pull request |
 | [references/glossary.md](references/glossary.md) | Reading or updating `docs/glossary.json` and `docs/data-dictionary.json`: structure, ids, which change updates which key, the pre-commit check, serving them over MCP |
-| [references/allium-specs.md](references/allium-specs.md) | Writing, checking or enforcing an Allium spec: layout, mapping to assertions and tests, drift checks |
 | [references/kimball-scorecard.md](references/kimball-scorecard.md) | Scoring the warehouse or a model against Kimball: criteria, weights, grades, the scan script, the report template |
 | [assets/templates/](assets/templates/) | Bootstrapping a repo, or starting a new model |

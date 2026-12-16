@@ -6,7 +6,7 @@ config {
     uniqueKey: ["invoice_sk"],
     nonNull: ["customer_sk", "document_dt"],
     rowConditions: [
-      // specs/sales.allium, invariant CreditNotesAreNegative
+      // credit notes carry negative amounts
       "not credit_note_fl or gross_amt <= 0"
     ]
   }
@@ -14,7 +14,6 @@ config {
 
 -- Grain: one row per ERP invoice document. Credit notes are included with negative amounts
 -- and credit_note_fl = true; reports decide whether to net them.
--- Spec: specs/sales.allium, entity Invoice.
 
 with
 l1_erp_invoice as (

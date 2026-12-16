@@ -90,13 +90,6 @@ Report each finding with its severity, `file:line`, a concrete failure (this inp
 - [ ] The Manifest reflects affected model inventory, materialization, grain, purpose and direct `ref()` dependencies.
 - [ ] Both documents are staged when their contents change; neither is changed just to create a commit diff when its contents are unaffected.
 
-## Specs (when the repository has `specs/`)
-
-- [ ] A changed business rule changed the Allium spec first, and the assertions and unit tests were regenerated from it.
-- [ ] Every invariant has an assertion, and every L3P model with a surface returns exactly its `exposes` fields and enforces its `@guarantee`s.
-- [ ] No generated assertion was weakened or disabled to make it pass, and no `open question` was answered silently in SQL.
-- [ ] `allium check` passes, if the CLI is installed, and `weed` reports no drift for the touched modules (references/allium-specs.md).
-
 ## Style
 
 - [ ] The model matches its neighbours: lowercase, leading commas, 2-space indent, aligned aliases, a `final` CTE.

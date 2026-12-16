@@ -18,7 +18,6 @@ config {
 -- Current state only (replaced each run). Column names and types are dictated by the app
 -- (CLAUDE.md, L3 schemas, "fixed field names"): don't rename them to warehouse conventions,
 -- and agree renames or removals with the app's owner first.
--- Spec: specs/sales.allium, surface WebappCustomers.
 
 with
 l2_masterdata_dim_customer as (

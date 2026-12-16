@@ -36,7 +36,6 @@ In medallion-architecture terms, declarations and L1 are roughly bronze, L2 is s
 - Asks before guessing. When the repository and the data don't settle a question (which unit owns a model, what a field means, a business rule, a target's field names), Claude asks with a recommendation instead of inventing an answer, and keeps working on everything else in the meantime.
 - Keeps the repository glossary (`docs/glossary.json`), Gold-layer data dictionary (`docs/data-dictionary.json`) and warehouse manifest (`docs/manifest.md`) current. The glossary and the dictionary are JSON with JSON Schemas and a stable id on every record, so MCP servers, agents and CI read them directly; a script checks them against the models, fetches one record, or renders Markdown for people. Claude reviews all three before every commit and updates them in the same change whenever their contents are affected. A commit hook blocks Claude's model-changing commits without the glossary, unless the message says `Glossary: unchanged`.
 - Scores a warehouse or a single model against Kimball's dimensional modeling. There are 16 weighted criteria (grain, conformed dimensions, surrogate keys, unknown members, fact types and additivity, SCDs, bridges and more), graded A to D. A read-only scanner computes the mechanical criteria and generates the bus matrix from the code.
-- Optionally captures business rules and target contracts as [Allium](https://github.com/juxt/allium) behavioural specs in `specs/`, and turns them into Dataform assertions and unit tests. Invariants become `rowConditions` or assertion models, a target's surface becomes the exact L3P column list, and drift between spec, SQL and data is checked on review.
 - Verifies a change with whole-table reconciliation, not spot checks.
 - Reviews models and pull requests against a checklist.
 - Bootstraps a new repository from templates that compile out of the box.
@@ -110,7 +109,6 @@ The skill folder follows the Agent Skills format, and its frontmatter uses only 
 - "Why does `uniqueKey` fail on `dim_site` since yesterday's change?"
 - "Bootstrap a new Dataform repository for project `acme-dwh`."
 - "Score our warehouse against Kimball and tell me the three changes that would raise the grade most."
-- "Distil an Allium spec from `l2_finance`, then generate the assertions it implies."
 
 ## Contents
 
@@ -138,10 +136,9 @@ skills/dataform-bigquery-warehouse/
     quality-and-testing.md  assertions, verification queries, reconciliation
     tooling-and-ops.md      CLI, sqlfluff, CI, IAM, scheduling, docs
     review-checklist.md
-    allium-specs.md         optional Allium specs: layout, mapping to assertions and tests, drift
   assets/templates/         a small Dataform project that compiles: declaration → L1 → L2 → L3,
                             docs/glossary.json, data-dictionary.json, schemas/, manifest.md, .sqlfluff,
-                            specs/sales.allium, CI workflow, CLAUDE.md skeleton
+                            CI workflow, CLAUDE.md skeleton
 ```
 
 ## Adapting it
@@ -201,10 +198,6 @@ Each criterion scores 0, 1 or 2 and has a weight: 3 for critical, 2 for importan
 ```bash
 python3 skills/dataform-bigquery-warehouse/scripts/kimball_scan.py path/to/your/dataform/repo
 ```
-
-### How does it use Allium?
-
-[Allium](https://github.com/juxt/allium) is JUXT's language for specifying what software does without saying how it's built. Here it's optional. A repository that uses it keeps one spec module per L2 business unit and one per L3P target in `specs/`. The JUXT Allium skills write and check the specs, and this skill maps them to Dataform: invariants become assertions, enums become code checks, `config` becomes `includes/constants.js`, and a surface's `exposes` list becomes the L3P contract. Install the Allium skills next to this plugin (`/plugin marketplace add juxt/claude-plugins`, then `/plugin install allium`, or `npx skills add juxt/allium`). The `allium` CLI is optional. Without Allium, the skill works as before.
 
 ### Does it contain company data?
 
